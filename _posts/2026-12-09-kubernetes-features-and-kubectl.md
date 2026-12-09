@@ -152,6 +152,54 @@ What each piece does for you:
 - **Pod**: the smallest unit you deploy. One or more containers that share a network
   namespace and volumes.
 
+## ReplicaSet vs DaemonSet vs StatefulSet {#workload-controllers}
+
+All three are controllers that keep Pods running, but they suit different kinds of
+workloads:
+
+| Controller | What it manages | Example |
+|---|---|---|
+| ReplicaSet | A set number of interchangeable Pods | Keep 3 copies of a stateless web server running |
+| DaemonSet | One Pod on every eligible node (or on selected nodes) | Run a log collector or monitoring agent on each node |
+| StatefulSet | Pods that need stable identities and persistent storage | Run a database cluster where each member needs its own stable name and disk |
+
+### ReplicaSet: a fixed number of interchangeable Pods {#replicaset}
+
+With `replicas: 3`, Kubernetes keeps three matching Pods running. If a Pod fails, the
+ReplicaSet creates a replacement. The Pods are interchangeable, so a replacement may get a
+different name, like `web-7d4b9c-x2k8p`.
+
+In practice you usually create a **Deployment**, which manages a ReplicaSet for you and
+adds rolling updates:
+
+```bash
+kubectl create deployment web --image=nginx --replicas=3
+kubectl get deployments,replicasets,pods
+```
+
+### DaemonSet: one Pod per eligible node {#daemonset}
+
+A DaemonSet runs one copy of its Pod on each node that matches its rules. When a suitable
+node joins the cluster, Kubernetes starts a Pod there too. There's no replica count: the
+number of Pods follows the number of eligible nodes.
+
+A logging agent is the typical example, since it has to read the logs stored on every
+node. On a one-node Minikube cluster a DaemonSet usually runs a single Pod.
+
+### StatefulSet: stable identity and storage {#statefulset}
+
+A StatefulSet gives its Pods predictable names such as `db-0`, `db-1` and `db-2`. Each
+Pod can keep its own persistent volume, and Kubernetes creates and removes the Pods in
+order.
+
+That's useful when each member has its own role or data, as in a database cluster. A
+StatefulSet provides stable identity and storage, but it doesn't set up database
+replication or backups for you.
+
+**Quick rule:** use a Deployment (which manages ReplicaSets) for ordinary stateless apps, a
+DaemonSet for node-wide agents, and a StatefulSet for workloads that need stable Pod
+identity or storage.
+
 ## kubectl: imperative vs declarative {#imperative-vs-declarative}
 
 `kubectl` supports both styles of management:
@@ -191,6 +239,24 @@ Resources are the API kinds, the same thing you put in `kind:` in a manifest:
 
 `kubectl api-resources` lists every kind your cluster knows, with its short name and API
 group.
+
+You can filter that list by the operations a resource supports:
+
+<pre class="highlight"><code>$ kubectl api-resources <span style="color: var(--accent-red); font-weight: 600;">--verbs=get,list</span> | grep controller
+replicationcontrollers   rc   v1        true   ReplicationController
+controllerrevisions           apps/v1   true   ControllerRevision
+</code></pre>
+
+Here, <span style="color: var(--accent-red); font-weight: 600;">verbs</span> means the API
+operations Kubernetes allows on a resource, not the kubectl commands. `--verbs=get,list`
+keeps only the resources that support both:
+
+- **get** reads one specific object, as in `kubectl get pod my-pod`.
+- **list** reads a collection of objects, as in `kubectl get pods`.
+
+So the output above is every resource with "controller" in its name that you can read
+both ways. `kubectl api-resources -o wide` adds a VERBS column showing everything each
+resource supports, such as `create`, `delete`, `patch`, `update` and `watch`.
 
 Some examples:
 
