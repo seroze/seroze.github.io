@@ -341,6 +341,36 @@ accept `--dry-run=client -o yaml`. `--dry-run=client` means nothing is sent to t
 cluster, and `-o yaml` prints the object that would have been created. It's the fastest way
 to scaffold manifests in the exam.
 
+### --dry-run: client vs server {#dry-run}
+
+`--dry-run` lets you check a request without changing the cluster. It takes three
+values:
+
+| Value | Where it runs | What you get |
+|---|---|---|
+| `client` | Only in kubectl, on your machine | kubectl builds the object locally and never sends it. Works with no cluster at all |
+| `server` | On the API server | The request goes through the server's full validation and admission checks, but the object isn't saved |
+| `none` | On the API server | The default: the operation runs for real. Same as leaving `--dry-run` out |
+
+```bash
+# client: build the object locally and print it (scaffolding)
+kubectl create deployment web --image=nginx --dry-run=client -o yaml
+
+# server: ask the API server "would this be accepted?" without saving anything
+kubectl apply -f web.yaml --dry-run=server
+kubectl create deployment web --image=nginx --dry-run=server
+```
+
+Use `client` to generate YAML. Use `server` to validate a manifest before applying it for
+real. It catches things the client can't see, like an object that already exists, a
+missing namespace, a field the cluster's API version rejects, an admission policy that
+blocks it, or RBAC refusing you. `server` needs a reachable cluster and permission to make
+that request.
+
+Don't confuse `--dry-run` with `-f`. They're unrelated: `-f` says where the object comes
+from (a file, directory, URL or stdin), and `--dry-run` says whether the request
+actually takes effect.
+
 ## The kubectl verbs {#verbs}
 
 `kubectl --help` sorts its commands into these groups (the exact list varies a little
@@ -366,6 +396,43 @@ Some verbs take subcommands:
 For the CKA, the ones you'll use most are `get`, `describe`, `logs`, `exec`,
 `create … --dry-run=client -o yaml`, `apply`, `edit`, `scale`, `set image`, `rollout`,
 `label`, `expose`, `drain`/`cordon`, and `auth can-i`.
+
+### logs vs describe {#logs-vs-describe}
+
+- `kubectl logs` prints what the container process wrote to stdout/stderr. If the
+  container never started, there's nothing to read.
+- `kubectl describe pod` shows the Pod's current state as Kubernetes sees it, along with
+  its recent **Events**. It works even when the container never started.
+
+Here's a Pod whose image doesn't exist:
+
+```bash
+$ kubectl logs etcd-test
+Error from server (BadRequest): container "etcd-test" in pod "etcd-test" is waiting to start: trying and failing to pull image
+```
+
+`logs` only says the container is waiting. `describe` gives the reason:
+
+```bash
+$ kubectl describe pod etcd-test
+...
+    State:          Waiting
+      Reason:       ImagePullBackOff
+...
+Events:
+  Type     Reason     Age                  From     Message
+  Warning  Failed     34s (x5 over 3m25s)  kubelet  Failed to pull image "registry.k8s.io/etcd": ... registry.k8s.io/etcd:latest: not found
+  Warning  Failed     8s (x12 over 3m25s)  kubelet  Error: ImagePullBackOff
+```
+
+No image tag was given, so Kubernetes pulled `:latest`, and that tag doesn't exist. The fix
+is to recreate the Pod with an image tag that does exist.
+
+As a rule of thumb, use `describe` when a Pod won't start (Pending, ImagePullBackOff,
+scheduling problems) and `logs` once the app is running or crashing (`CrashLoopBackOff`,
+with `--previous` to see the last crashed container's output). Note that `describe` needs
+the resource type: `kubectl describe etcd-test` fails, while `kubectl describe pod etcd-test`
+works.
 
 ## The -f flag {#the-f-flag}
 
