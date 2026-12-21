@@ -3,7 +3,7 @@ layout: post
 title: "[Kubernetes] The Spotify Outage: Two Controllers, One Replica Count"
 date: 2026-12-21 00:00:00 +0530
 categories: devops
-tags: [kubernetes, argocd, autoscaling, incidents, devops]
+tags: [outage, kubernetes, argocd, autoscaling, incidents, devops]
 author: "Seroze"
 published: true
 ---
