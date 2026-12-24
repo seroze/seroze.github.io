@@ -99,6 +99,13 @@ Several workers can read from the same partition and acknowledge messages one by
 like a work queue. The cost is the same as RabbitMQ's: you lose strict ordering. The picture
 above shows a classic consumer group.
 
+### Rule of thumb {#rule-of-thumb}
+
+- **RabbitMQ is used for separate jobs with uneven run times**, where you want per-task
+  retries, priorities or routing. *Examples: sending emails, processing images.*
+- **Kafka is used for high-volume event streams**, where you need replay, several
+  independent readers or ordering per key. *Examples: market data, clickstreams.*
+
 ## How I'd choose {#choosing}
 
 1. **Background jobs, especially uneven ones:** RabbitMQ, or SQS if you're on AWS and don't
