@@ -114,3 +114,10 @@ above shows a classic consumer group.
 3. **Quick messages nobody needs later:** core NATS.
 4. **Already running Kafka and need a job queue too:** try share groups before adding a
    second system.
+
+## Further reading {#further-reading}
+
+- [Kafka alternatives](https://monedula.dev/kafka/alternatives/) on monedula.dev: how
+  RabbitMQ, IBM MQ, Apache Iggy and Apache Fluss each work, compared with Kafka point by
+  point. It also has a simulator that runs each one next to a Kafka cluster, so you can
+  watch where they behave differently.
